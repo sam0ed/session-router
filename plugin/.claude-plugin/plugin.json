@@ -1,0 +1,6 @@
+{
+  "name": "session-router",
+  "version": "0.1.0",
+  "description": "Keeps each session about one matter: checks every prompt before the answer and offers the right session",
+  "types": "./types/index.d.ts"
+}

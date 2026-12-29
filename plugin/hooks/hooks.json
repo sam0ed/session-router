@@ -1,0 +1,4 @@
+{
+  "description": "Session router hooks module",
+  "modules": ["./register.ts"]
+}
