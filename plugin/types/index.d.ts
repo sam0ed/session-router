@@ -48,9 +48,3 @@ export type Question = { text: string; note: string | null; title: string | null
 export type Drafted = { text: string; title: string; note: string }
 
 export type Handed = Question & { to: string | null; folder: string }
-
-declare module 'claude-code' {
-  interface PluginState {
-    'active-sessions': { isOwnPin: boolean }
-  }
-}

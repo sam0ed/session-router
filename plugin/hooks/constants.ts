@@ -14,6 +14,7 @@ export const HOOK_SETTLE_MS = 250
 export const TRANSCRIPTS_FOLDER = '.claude/projects'
 export const ATTACHMENTS_FOLDER = '.claude/session-router/attachments'
 export const JOURNAL_FILE = '.claude/session-router/journal.jsonl'
+export const SECTIONS_OFF_FILE = '.claude/session-router/sections-off'
 export const SESSIONS_FOLDER = 'Library/Application Support/Claude/claude-code-sessions'
 export const SESSION_FILES = 'local_*.json'
 export const OPEN_SESSIONS_FOLDER = '.claude/sessions'

@@ -29,6 +29,7 @@ function setWorld(on: On, world: World): Seen {
   const seen: Seen = { asked: [], checks: [], calls: [], ran: [], toasts: [], entered: [] }
   mock.clock(on)
   mock.store(on, world.drafted ? { drafted: world.drafted } : {})
+  on('fs.exists', () => ({ value: false }))
   mock.env(on, { HOME: '/home', CLAUDE_CODE_ENTRYPOINT: world.entrypoint ?? 'claude-desktop' })
   on('session.id', () => ({ value: 'own' }))
   on('session.cwd', () => ({ value: '/home/notes' }))

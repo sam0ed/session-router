@@ -6,8 +6,9 @@ const PROJECTS = { id: 'cg-projects', kind: 'manual', name: 'Проєкти', se
 const RECENT = { id: 'sessions', kind: 'sessions', name: '' }
 const OLD = { sessionId: 'local_old', title: 'Лінзи' }
 const NEW_SECTION = 'cg-new'
+const SECTIONS_OFF = '/home/.claude/session-router/sections-off'
 
-type World = { own?: object; proposal?: object | null; answer?: string; before?: object }
+type World = { own?: object; proposal?: object | null; answer?: string; before?: object; isFilingOff?: boolean }
 type Call = { tool: string; args: Record<string, unknown> }
 
 const DESKTOP: Record<string, (world: World) => unknown> = {
@@ -24,6 +25,7 @@ function setWorld(on: On, world: World): { moves: Call[]; questions: number } {
   mock.store(on, world.before ? { 'filed:own': world.before } : {})
   mock.env(on, { HOME: '/home', CLAUDE_CODE_ENTRYPOINT: 'claude-desktop' })
   on('session.id', () => ({ value: 'own' }))
+  on('fs.exists', (_, e) => ({ value: world.isFilingOff === true && e.path === SECTIONS_OFF }) as never)
   on('process.run', () => ({ value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }) as never)
   on('model.complete', () => ({ value: { isAnswered: true, text: JSON.stringify({ section: LIFE.id, proposal: world.proposal ?? null }), usage: {} } }) as never)
   on('tool.call', { tool: 'AskUserQuestion' }, (_, e) => {
@@ -104,9 +106,9 @@ test('a pinned session is never moved', async ($, on) => {
   expect(seen.moves.length).toBe(0)
 })
 
-test('a session that active-sessions pinned is still filed', async ($, on) => {
-  const seen = setWorld(on, { own: { pinned: true } })
-  on('state.get', () => ({ value: { value: true, version: 1 } }) as never)
+test('no session is filed or asked about while filing is off', async ($, on) => {
+  const seen = setWorld(on, { isFilingOff: true, before: { title: 'Кавоварка', kept: [] } })
   await finish($ as never)
-  expect(seen.moves.map(({ args }) => args.section_id)).toEqual([LIFE.id])
+  expect(seen.moves.length).toBe(0)
+  expect(seen.questions).toBe(0)
 })

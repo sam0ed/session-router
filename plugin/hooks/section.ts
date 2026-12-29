@@ -4,7 +4,7 @@ import type { NewSection, Section, SectionChoice } from '../types'
 import { chooseSection } from './choose'
 import * as c from './constants'
 import { isSameTopic, lastReviewed, setReviewed } from './filed'
-import { dialogOf } from './files'
+import { dialogOf, homeFolder } from './files'
 import { recordSection } from './journal'
 import { keptIn } from './kept'
 import { createSection, fileUnder, listSections, placeOf } from './sidebar'
@@ -49,7 +49,12 @@ async function settle($: EngineInterface, session: Titled, current: Section | nu
   return offerMove($, session, current ?? section, section)
 }
 
+async function isFilingOff($: EngineInterface): Promise<boolean> {
+  return $.fs.exists(await homeFolder($, c.SECTIONS_OFF_FILE))
+}
+
 export async function fileAtOnce($: EngineInterface, { sessionId, title, text }: Moved): Promise<void> {
+  if (await isFilingOff($)) return
   const sections = await listSections($)
   if (sections.length === 0) return
   const { section, proposal } = await chooseSection($, [{ role: 'user', at: '', text }], { title, kept: [] }, null, sections)
@@ -57,6 +62,7 @@ export async function fileAtOnce($: EngineInterface, { sessionId, title, text }:
 }
 
 export async function reviewSection($: EngineInterface, subject: Subject): Promise<void> {
+  if (await isFilingOff($)) return
   const { id } = subject
   const place = await placeOf($, subject.sessionId)
   if (!place) return

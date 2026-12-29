@@ -46,6 +46,7 @@ function setWorld(on: On, world: World): Seen {
     return next(e)
   })
   mock.store(on, world.store ?? {})
+  on('fs.exists', () => ({ value: false }))
   mock.env(on, { HOME: '/home', CLAUDE_CODE_ENTRYPOINT: world.host })
   let current = OWN
   on('session.id', () => ({ value: current }))
