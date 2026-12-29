@@ -3,6 +3,7 @@ import type { EngineInterface } from 'claude-code'
 import type { Checked, Choice, Said } from '../types'
 import { checkMessage } from './check'
 import type { Asked } from './dialog'
+import { settleDrafted, takeDraft } from './draft'
 import { startReviewing } from './filed'
 import { dialogOf, titleOf } from './files'
 import { record } from './journal'
@@ -51,6 +52,11 @@ async function offerPlace($: EngineInterface, checked: Checked, dialog: readonly
 export async function routeMessage($: EngineInterface, asked: Asked): Promise<Outcome> {
   const [at, id] = await Promise.all([$.clock.now(), $.session.id()])
   const [dialog, title, kept] = await Promise.all([dialogOf($, id), titleOf($, id), keptIn($, id)])
+  const drafted = dialog.length === 0 ? await takeDraft($, asked.text) : null
+  if (drafted) {
+    void settleDrafted($, drafted).catch(error => $.ui.toast(`Назву й розділ не поставлено: ${String(error)}`))
+    return { context: drafted.note }
+  }
   await startReviewing($, id, { title, kept })
   const { value: checked, ms: checkMs } = await timed($, () => checkMessage($, { title, kept }, dialog, asked))
   const { name, place } = checked

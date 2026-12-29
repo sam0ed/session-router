@@ -1,4 +1,4 @@
-import type { EngineInterface, PromptSubmitInput, Register } from 'claude-code'
+import type { EngineInterface, HookFailure, PromptSubmitInput, Register } from 'claude-code'
 
 import { readAttachments } from './attachments'
 import { catchUp, keepCatchingUp } from './catchup'
@@ -19,8 +19,8 @@ function isPersonsMessage(e: PromptSubmitInput, text: string): boolean {
   return Boolean(text || e.attachments?.length) && !e.text.includes(c.MARKER)
 }
 
-const sayFailed = ($: EngineInterface, what: string, error: unknown): void =>
-  void $.ui.toast(`${what}: ${error instanceof Error ? error.message : c.UNKNOWN_ERROR}`)
+const sayFailed = ($: EngineInterface, what: string, error: Partial<HookFailure> | undefined): void =>
+  void $.ui.toast(`${what}: ${error?.message ?? error?.kind ?? c.UNKNOWN_ERROR}`)
 
 async function afterAnswer($: EngineInterface): Promise<void> {
   const host = await hostOf($)

@@ -3,10 +3,12 @@ import type { EngineInterface } from 'claude-code'
 import type { Choice, PastSession } from '../types'
 import { saveAttachments } from './attachments'
 import * as c from './constants'
-import { detachSession, sendToSession, showSession, startSession } from './desktop'
+import { backgroundOf, canStartSession, detachSession, draftSession, sendToSession, showSession, startSession } from './desktop'
 import type { Asked } from './dialog'
+import { keepDraft } from './draft'
 import { hostOf } from './host'
 import { relatedNote } from './recall'
+import { fileAtOnce } from './section'
 import { takeOutOfSection } from './sidebar'
 import { dayOf } from './text'
 import { clearHere, resumeHere } from './terminal'
@@ -56,10 +58,17 @@ async function portableText($: EngineInterface, { text, attached }: Asked): Prom
 }
 
 async function openNew($: EngineInterface, { name, from, found }: Offer, text: string): Promise<string> {
-  const sessionId = await startSession($, { title: name, text, from, related: relatedNote(found) })
+  const sessionId = await startSession($, { title: name, text, background: backgroundOf(from, relatedNote(found)) })
   await detachSession($, sessionId).catch(error => $.ui.toast(`Нова сесія лишилася вкладеною: ${String(error)}`))
   await takeOutOfSection($, sessionId).catch(error => $.ui.toast(`Нова сесія лишилася в розділі попередньої: ${String(error)}`))
+  void fileAtOnce($, { sessionId, title: name, text }).catch(error => $.ui.toast(`Розділ нової сесії не вибрано: ${String(error)}`))
   return sessionId
+}
+
+async function openDraft($: EngineInterface, { name, from, found }: Offer, text: string): Promise<string> {
+  await keepDraft($, { text, title: name, note: backgroundOf(from, relatedNote(found)) })
+  await draftSession($, text)
+  return 'Нова сесія відкрита з твоїм текстом, лишилося його надіслати'
 }
 
 async function sendTo($: EngineInterface, sessionId: string, text: string): Promise<string> {
@@ -79,6 +88,7 @@ const listed = (target: PastSession | null): ListedPastSession | null =>
   target?.sessionId ? { ...target, sessionId: target.sessionId } : null
 
 async function moveInDesktop($: EngineInterface, offered: Offer, target: PastSession | null, text: string): Promise<string> {
+  if (!target?.sessionId && !(await canStartSession($))) return openDraft($, offered, text)
   const sessionId = target?.sessionId ? await sendTo($, target.sessionId, text) : await openNew($, offered, text)
   await showSession($, sessionId).catch(() => $.ui.toast('Сесія у списку зліва'))
   return `Питання передано в «${target?.title ?? offered.name}»`

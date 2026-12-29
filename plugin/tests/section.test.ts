@@ -103,3 +103,10 @@ test('a pinned session is never moved', async ($, on) => {
   await finish($ as never)
   expect(seen.moves.length).toBe(0)
 })
+
+test('a session that active-sessions pinned is still filed', async ($, on) => {
+  const seen = setWorld(on, { own: { pinned: true } })
+  on('state.get', () => ({ value: { value: true, version: 1 } }) as never)
+  await finish($ as never)
+  expect(seen.moves.map(({ args }) => args.section_id)).toEqual([LIFE.id])
+})

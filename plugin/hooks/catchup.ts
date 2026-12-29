@@ -52,9 +52,9 @@ async function checkQueue($: EngineInterface, misses: Map<string, number>): Prom
   for (const id of unlisted) misses.set(id, missed(id) + 1)
 }
 
-export async function keepCatchingUp($: EngineInterface, onFailed: (error: unknown) => void): Promise<void> {
+export async function keepCatchingUp($: EngineInterface, onFailed: (error: Error) => void): Promise<void> {
   const misses = new Map<string, number>()
-  const stop = (error: unknown): void => {
+  const stop = (error: Error): void => {
     timer.cancel()
     onFailed(error)
   }

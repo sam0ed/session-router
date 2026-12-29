@@ -7,6 +7,7 @@ const SIDEBAR_SERVER = 'ccd_sidebar'
 export const OWN_SESSION = 'self'
 const MANUAL_KIND = 'manual'
 const OUTSIDE_SECTIONS = 'sessions'
+const autoPin = { plugin: 'active-sessions', key: 'isOwnPin' } as const
 
 type ListedSection = { id: string; kind: string; name: string; session_count?: number }
 type ListedSession = { title: string; group?: { id: string } | null; nestedUnder?: string; sideChat?: unknown; pinned?: boolean }
@@ -17,9 +18,14 @@ async function readJson<T>($: EngineInterface, server: string, tool: string, arg
   return JSON.parse(await callDesktop($, server, tool, args)) as T
 }
 
+async function isPinnedByHand($: EngineInterface, { pinned }: ListedSession): Promise<boolean> {
+  if (!pinned) return false
+  return (await $.state.get(autoPin)).value !== true
+}
+
 export async function placeOf($: EngineInterface, sessionId: string): Promise<SessionPlace | null> {
   const session = await readJson<ListedSession>($, MANAGEMENT_SERVER, 'get_session', { session_id: sessionId })
-  if (session.group === undefined || session.nestedUnder || session.sideChat || session.pinned) return null
+  if (session.group === undefined || session.nestedUnder || session.sideChat || (await isPinnedByHand($, session))) return null
   return { title: session.title, sectionId: session.group?.id ?? null }
 }
 

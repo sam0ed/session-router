@@ -8,8 +8,8 @@ const OLD_SESSION = 'local_old'
 const NEW_SESSION = 'local_new'
 const QUESTION = 'які лінзи для окулярів мені краще взяти?'
 
-type World = { place: string; answer: string; entrypoint?: string; hasPast?: boolean; isEmpty?: boolean; isBroken?: boolean; quote?: string; isClaudes?: boolean }
-type Seen = { asked: string[]; checks: string[]; calls: string[]; entered: { text: string; context?: readonly string[] }[] }
+type World = { place: string; answer: string; entrypoint?: string; hasPast?: boolean; isEmpty?: boolean; isBroken?: boolean; quote?: string; isClaudes?: boolean; canStart?: boolean; drafted?: object; hasSections?: boolean }
+type Seen = { asked: string[]; checks: string[]; calls: string[]; ran: string[]; toasts: string[]; entered: { text: string; context?: readonly string[] }[] }
 
 const reply = (value: unknown) => ({ value: { isAnswered: true as const, text: JSON.stringify(value), usage: {} } })
 
@@ -26,17 +26,23 @@ function processOutput(argv: readonly string[], world: World): string {
 const desktopReply = (value: unknown) => ({ value: { isError: false, content: [{ type: 'text', text: JSON.stringify(value) }] } }) as never
 
 function setWorld(on: On, world: World): Seen {
-  const seen: Seen = { asked: [], checks: [], calls: [], entered: [] }
+  const seen: Seen = { asked: [], checks: [], calls: [], ran: [], toasts: [], entered: [] }
   mock.clock(on)
-  mock.store(on, {})
+  mock.store(on, world.drafted ? { drafted: world.drafted } : {})
   mock.env(on, { HOME: '/home', CLAUDE_CODE_ENTRYPOINT: world.entrypoint ?? 'claude-desktop' })
   on('session.id', () => ({ value: 'own' }))
-  on('process.run', (_, e) => ({ value: { exitCode: 0, stdout: processOutput(e.argv, world), stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }) as never)
+  on('session.cwd', () => ({ value: '/home/notes' }))
+  on('tool.list', () => ({ value: world.canStart === false ? [] : [{ name: 'mcp__ccd_session__start_session' }] }) as never)
+  on('process.run', (_, e) => {
+    seen.ran.push(e.argv.join(' '))
+    return { value: { exitCode: 0, stdout: processOutput(e.argv, world), stderr: '', isStdoutTruncated: false, isStderrTruncated: false } } as never
+  })
   on('model.complete', (_, e) => {
     if (world.isBroken) return { value: { isAnswered: false, reason: 'aborted' } } as never
     const system = String(e.system)
     if (system.includes('that contain the search words')) return reply({ sessions: [{ id: OLD_ID, quote: world.quote ?? 'коштують лінзи' }] }) as never
     if (system.includes('Return the numbers')) return reply({ numbers: [1] }) as never
+    if (system.includes('proposal')) return reply({ section: 'cg-life', proposal: null }) as never
     seen.checks.push(JSON.stringify(e))
     return reply({ place: world.place, name: 'Лінзи', words: ['лінз', 'lens'] }) as never
   })
@@ -49,10 +55,13 @@ function setWorld(on: On, world: World): Seen {
     seen.calls.push(JSON.stringify(e))
     const tool = (e as unknown as { tool: string }).tool
     if (tool === 'get_session') return desktopReply({ title: null, group: { id: 'cg-1' } })
-    if (tool === 'list_sections') return desktopReply([])
+    if (tool === 'list_sections') return desktopReply(world.hasSections ? [{ id: 'cg-life', kind: 'manual', name: 'Життя', session_count: 0 }] : [])
     return { value: { isError: false, content: [{ type: 'text', text: `Started ${NEW_SESSION}` }] } } as never
   })
-  on('ui.toast', () => ({ value: undefined }) as never)
+  on('ui.toast', (_, e) => {
+    seen.toasts.push(JSON.stringify(e))
+    return { value: undefined } as never
+  })
   on('prompt.submit', (_, e) => {
     seen.entered.push({ text: e.text, context: e.context })
     return { text: e.text }
@@ -157,6 +166,59 @@ test('a new matter without a past session offers a new one', async ($, on) => {
   await $.prompt.submit({ text: QUESTION, wait: false, origin: { kind: 'composer' } } as never)
   expect(seen.calls[0]?.includes('start_session')).toBe(true)
   expect(seen.calls[0]?.includes(OLD_SESSION)).toBe(false)
+})
+
+test('a session without start_session opens a new one by link, with the text in it', async ($, on) => {
+  const seen = setWorld(on, { place: 'matter', hasPast: false, canStart: false, answer: 'Нова сесія' })
+  await $.prompt.submit({ text: QUESTION, wait: false, origin: { kind: 'composer' } } as never)
+  expect(seen.ran.includes(`/usr/bin/open claude://code/new?folder=${encodeURIComponent('/home/notes')}&q=${encodeURIComponent(QUESTION)}`)).toBe(true)
+  expect(seen.calls.length).toBe(0)
+  expect(seen.entered.length).toBe(0)
+})
+
+test('the drafted session gets the name, the section and the background at once, and is not asked again', async ($, on) => {
+  const seen = setWorld(on, { place: 'matter', isEmpty: true, answer: '', drafted: { text: QUESTION, title: 'Лінзи', note: 'про кавоварку' } })
+  await $.prompt.submit({ text: `<pasted_content id="a"> ${QUESTION} </pasted_content>`, wait: false, origin: { kind: 'composer' } } as never)
+  await new Promise(done => done(undefined))
+  expect(seen.asked.length).toBe(0)
+  expect(seen.checks.length).toBe(0)
+  expect(seen.entered[0]?.context?.includes('про кавоварку')).toBe(true)
+  expect(seen.calls[0]?.includes('set_session_title') && seen.calls[0].includes('Лінзи')).toBe(true)
+})
+
+const MICROTASKS = 500
+
+async function settled(): Promise<void> {
+  for (let turn = 0; turn < MICROTASKS; turn += 1) await Promise.resolve()
+}
+
+const filedAs = (seen: Seen, sessionId: string): boolean =>
+  seen.calls.some(call => call.includes('move_sessions') && call.includes('cg-life') && call.includes(sessionId))
+
+test('a started session and a drafted one are both filed before any answer', async ($, on) => {
+  const world: World = { place: 'matter', hasPast: false, hasSections: true, answer: 'Нова сесія', drafted: { text: 'інше питання', title: 'Інше', note: 'n' } }
+  const seen = setWorld(on, world)
+  await $.prompt.submit({ text: QUESTION, wait: false, origin: { kind: 'composer' } } as never)
+  await settled()
+  expect(filedAs(seen, NEW_SESSION)).toBe(true)
+  world.isEmpty = true
+  await $.prompt.submit({ text: 'інше питання', wait: false, origin: { kind: 'composer' } } as never)
+  await settled()
+  expect(filedAs(seen, 'self')).toBe(true)
+})
+
+test('another first message leaves the draft alone', async ($, on) => {
+  const seen = setWorld(on, { place: 'small', isEmpty: true, answer: '', drafted: { text: 'щось інше', title: 'Інше', note: 'n' } })
+  await $.prompt.submit({ text: QUESTION, wait: false, origin: { kind: 'composer' } } as never)
+  expect(seen.checks.length).toBe(1)
+  expect(seen.calls.length).toBe(0)
+})
+
+test('a failed move says why and the message is answered here', async ($, on) => {
+  const seen = setWorld(on, { place: 'matter', hasPast: false, canStart: false, answer: 'Нова сесія' })
+  await $.prompt.submit({ text: QUESTION.repeat(400), wait: false, origin: { kind: 'composer' } } as never)
+  expect(seen.toasts.some(toast => toast.includes('текст довший за 14336 символів'))).toBe(true)
+  expect(seen.entered.length).toBe(1)
 })
 
 test('a matter only Claude named is found, and the words are marked as Claude\'s', async ($, on) => {

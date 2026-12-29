@@ -1,13 +1,14 @@
 import type { EngineInterface, McpToolResult } from 'claude-code'
 
-import { HANDED_OVER, OPEN, SESSION_LINK } from './constants'
+import { DRAFT_LINK, DRAFT_TEXT_LIMIT, HANDED_OVER, OPEN, SESSION_LINK } from './constants'
 import { run } from './files'
 
 const SESSION_SERVER = 'ccd_session'
+const START_TOOL = 'start_session'
 export const MANAGEMENT_SERVER = 'ccd_session_mgmt'
 const SESSION_ID = /local_[\w-]+/
 
-export type NewSession = { title: string; text: string; from: string; related: string | null }
+export type NewSession = { title: string; text: string; background: string }
 
 const resultText = (result: McpToolResult): string =>
   result.content.map(block => ('text' in block ? String(block.text) : '')).join('\n')
@@ -19,16 +20,26 @@ export async function callDesktop($: EngineInterface, server: string, tool: stri
   return text
 }
 
-const freshNote = (from: string): string =>
-  `${HANDED_OVER} asked this in a session about "${from}". It is a separate matter, so with the user's agreement it was given its own session. Answer it here as a new conversation.`
+export const backgroundOf = (from: string, related: string | null): string =>
+  [`${HANDED_OVER} asked this in a session about "${from}". It is a separate matter, so with the user's agreement it was given its own session. Answer it here as a new conversation.`, related].filter(Boolean).join('\n\n')
+
+export async function canStartSession($: EngineInterface): Promise<boolean> {
+  return (await $.tool.list()).some(({ name }) => name === `mcp__${SESSION_SERVER}__${START_TOOL}`)
+}
+
+export async function draftSession($: EngineInterface, text: string): Promise<void> {
+  if (text.length > DRAFT_TEXT_LIMIT) throw new Error(`текст довший за ${DRAFT_TEXT_LIMIT} символів, нову сесію з ним не відкрити`)
+  const folder = encodeURIComponent(await $.session.cwd())
+  await run($, [OPEN, `${DRAFT_LINK}?folder=${folder}&q=${encodeURIComponent(text)}`])
+}
 
 export async function startSession($: EngineInterface, request: NewSession): Promise<string> {
-  const reply = await callDesktop($, SESSION_SERVER, 'start_session', {
+  const reply = await callDesktop($, SESSION_SERVER, START_TOOL, {
     initiation: 'user_asked',
     context: 'fresh',
     title: request.title,
     prompt: request.text,
-    background: [freshNote(request.from), request.related].filter(Boolean).join('\n\n'),
+    background: request.background,
   })
   const sessionId = reply.match(SESSION_ID)?.[0]
   if (!sessionId) throw new Error(`start_session returned no session id: ${reply}`)

@@ -2,7 +2,6 @@ import type { EngineInterface } from 'claude-code'
 
 import type { NewSection, Said, Section, SectionChoice, Topic } from '../types'
 import { CAREFUL_MODEL } from './constants'
-import { dialogOf } from './files'
 import { askModel } from './model'
 import { SECTION_SYSTEM } from './prompts'
 import { flat } from './text'
@@ -39,8 +38,8 @@ function readProposal({ proposal }: Reply, sections: readonly Section[]): NewSec
   return { name: flat(proposal.name), sessions }
 }
 
-export async function chooseSection($: EngineInterface, id: string, topic: Topic, current: Section | null, sections: readonly Section[]): Promise<SectionChoice> {
-  const prompt = `SECTIONS:\n${sections.map(describe).join('\n\n')}\n\n${sessionText(topic, current, await dialogOf($, id))}`
+export async function chooseSection($: EngineInterface, dialog: readonly Said[], topic: Topic, current: Section | null, sections: readonly Section[]): Promise<SectionChoice> {
+  const prompt = `SECTIONS:\n${sections.map(describe).join('\n\n')}\n\n${sessionText(topic, current, dialog)}`
   const reply = (await askModel($, { model: CAREFUL_MODEL, system: SECTION_SYSTEM, prompt, schema: SECTION_SCHEMA })) as Reply
   const section = sections.find(listed => listed.id === reply.section)
   if (!section) throw new Error(`Unknown section: ${reply.section}`)

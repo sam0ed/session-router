@@ -21,6 +21,8 @@ export const OPEN_SESSION_FILES = '*.json'
 export const OPEN_SESSION_FIELDS = '{sessionId,entrypoint}'
 export const SESSION_FIELDS = '{sessionId,cliSessionId,title}'
 export const SESSION_LINK = 'claude://claude.ai/epitaxy/'
+export const DRAFT_LINK = 'claude://code/new'
+export const DRAFT_TEXT_LIMIT = 14336
 export const TAKE_OVER_LINK = 'claude://resume?session='
 export const VSCODE_LINK = 'vscode://anthropic.claude-code/open'
 

@@ -4,11 +4,13 @@ import type { NewSection, Section, SectionChoice } from '../types'
 import { chooseSection } from './choose'
 import * as c from './constants'
 import { isSameTopic, lastReviewed, setReviewed } from './filed'
+import { dialogOf } from './files'
 import { recordSection } from './journal'
 import { keptIn } from './kept'
 import { createSection, fileUnder, listSections, placeOf } from './sidebar'
 
 export type Subject = { id: string; sessionId: string }
+export type Moved = { sessionId: string; title: string; text: string }
 type Titled = Subject & { title: string }
 
 function newSectionText({ title }: Titled, current: Section, { name, sessions }: NewSection): string {
@@ -47,6 +49,13 @@ async function settle($: EngineInterface, session: Titled, current: Section | nu
   return offerMove($, session, current ?? section, section)
 }
 
+export async function fileAtOnce($: EngineInterface, { sessionId, title, text }: Moved): Promise<void> {
+  const sections = await listSections($)
+  if (sections.length === 0) return
+  const { section, proposal } = await chooseSection($, [{ role: 'user', at: '', text }], { title, kept: [] }, null, sections)
+  if (!proposal) await fileUnder($, section.id, [sessionId])
+}
+
 export async function reviewSection($: EngineInterface, subject: Subject): Promise<void> {
   const { id } = subject
   const place = await placeOf($, subject.sessionId)
@@ -56,7 +65,7 @@ export async function reviewSection($: EngineInterface, subject: Subject): Promi
   const sections = await listSections($)
   if (sections.length === 0) return
   const current = sections.find(section => section.id === place.sectionId) ?? null
-  const choice = await chooseSection($, id, topic, current, sections)
+  const choice = await chooseSection($, await dialogOf($, id), topic, current, sections)
   const now = await settle($, { ...subject, title: place.title }, current, choice)
   await setReviewed($, id, topic)
   await recordSection($, id, { at: await $.clock.now(), was: current?.name ?? null, chosen: choice.section.name, proposed: choice.proposal?.name ?? null, now })
