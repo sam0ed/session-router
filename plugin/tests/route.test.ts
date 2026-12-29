@@ -82,6 +82,7 @@ test('a new session gets the question and learns about the old one', async ($, o
   expect(seen.entered.length).toBe(0)
   expect(seen.calls[0]?.includes('start_session') && seen.calls[0].includes(OLD_SESSION)).toBe(true)
   expect(seen.calls[1]?.includes('detach_session') && seen.calls[1].includes(NEW_SESSION)).toBe(true)
+  expect(seen.calls[2]?.includes('move_sessions') && seen.calls[2].includes(NEW_SESSION) && seen.calls[2].includes('"sessions"')).toBe(true)
 })
 
 test('staying here keeps the message and points to the old session', async ($, on) => {

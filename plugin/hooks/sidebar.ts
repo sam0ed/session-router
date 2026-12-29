@@ -6,6 +6,7 @@ import { callDesktop, MANAGEMENT_SERVER } from './desktop'
 const SIDEBAR_SERVER = 'ccd_sidebar'
 export const OWN_SESSION = 'self'
 const MANUAL_KIND = 'manual'
+const OUTSIDE_SECTIONS = 'sessions'
 
 type ListedSection = { id: string; kind: string; name: string; session_count?: number }
 type ListedSession = { title: string; group?: { id: string } | null; nestedUnder?: string; sideChat?: unknown; pinned?: boolean }
@@ -39,4 +40,8 @@ export async function createSection($: EngineInterface, name: string): Promise<s
 
 export async function fileUnder($: EngineInterface, sectionId: string, sessionIds: readonly string[]): Promise<void> {
   await callDesktop($, SIDEBAR_SERVER, 'move_sessions', { section_id: sectionId, session_ids: sessionIds })
+}
+
+export async function takeOutOfSection($: EngineInterface, sessionId: string): Promise<void> {
+  await fileUnder($, OUTSIDE_SECTIONS, [sessionId])
 }

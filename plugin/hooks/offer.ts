@@ -7,6 +7,7 @@ import { detachSession, sendToSession, showSession, startSession } from './deskt
 import type { Asked } from './dialog'
 import { hostOf } from './host'
 import { relatedNote } from './recall'
+import { takeOutOfSection } from './sidebar'
 import { dayOf } from './text'
 import { clearHere, resumeHere } from './terminal'
 import { continueIn, startHere } from './vscode'
@@ -57,6 +58,7 @@ async function openNew($: EngineInterface, { name, from, found }: Offer, text: s
 }
 
 async function sendTo($: EngineInterface, sessionId: string, text: string): Promise<string> {
+  await takeOutOfSection($, sessionId).catch(error => $.ui.toast(`Нова сесія лишилася в розділі попередньої: ${String(error)}`))
   await sendToSession($, sessionId, text)
   return sessionId
 }
