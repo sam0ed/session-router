@@ -3,6 +3,8 @@ export type Choice = 'go' | 'start' | 'here' | 'dismissed'
 
 export type Said = { role: 'user' | 'assistant'; at: string; text: string }
 
+export type Quote = Pick<Said, 'role' | 'text'>
+
 export type Topic = { title: string | null; kept: readonly string[] }
 
 export type Reviewed = Topic
@@ -15,7 +17,7 @@ export type PastSession = {
   sessionId: string | null
   title: string
   changedAt: number
-  quote: string | null
+  quote: Quote | null
 }
 
 export type JournalEntry = {

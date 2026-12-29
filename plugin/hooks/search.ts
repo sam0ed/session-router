@@ -1,9 +1,10 @@
 import type { EngineInterface } from 'claude-code'
 
-import type { PastSession } from '../types'
+import type { PastSession, Quote } from '../types'
 import * as c from './constants'
-import { desktopSessions, findMentions, listTranscripts } from './files'
-import type { Mention } from './files'
+import { desktopSessions, listTranscripts } from './files'
+import { findMentions } from './mentions'
+import type { Mention } from './mentions'
 import { askModel } from './model'
 import { FIND_SYSTEM } from './prompts'
 import { dayOf, flat } from './text'
@@ -43,11 +44,12 @@ async function toCandidates($: EngineInterface, mentions: readonly Mention[]): P
 }
 
 const describe = ({ session, mentions }: Candidate): string =>
-  [`## ${session.transcriptId} | ${session.title} | ${dayOf(session.changedAt)}`, ...mentions.map(({ at, text }) => `- [${dayOf(at)}] ${text}`)].join('\n')
+  [`## ${session.transcriptId} | ${session.title} | ${dayOf(session.changedAt)}`, ...mentions.map(({ role, at, text }) => `- [${dayOf(at)}] ${c.SPEAKERS[role]}: ${text}`)].join('\n')
 
-function ownWords({ mentions }: Candidate, quote: string): string | null {
+function realQuote({ mentions }: Candidate, quote: string): Quote | null {
   const words = flat(quote)
-  return words && mentions.some(({ text }) => flat(text).includes(words)) ? words : null
+  const source = words ? mentions.find(({ text }) => flat(text).includes(words)) : undefined
+  return source ? { role: source.role, text: words } : null
 }
 
 export async function findSessions($: EngineInterface, wanted: string, words: readonly string[]): Promise<readonly PastSession[]> {
@@ -58,6 +60,6 @@ export async function findSessions($: EngineInterface, wanted: string, words: re
   const reply = await askModel($, { model: c.CAREFUL_MODEL, system: FIND_SYSTEM, prompt, schema: FOUND_SCHEMA })
   return (reply.sessions as Found[]).flatMap(({ id, quote }) => {
     const candidate = candidates.find(({ session }) => session.transcriptId === id)
-    return candidate ? [{ ...candidate.session, quote: ownWords(candidate, quote) }] : []
+    return candidate ? [{ ...candidate.session, quote: realQuote(candidate, quote) }] : []
   })
 }

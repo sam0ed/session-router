@@ -12,8 +12,8 @@ type OpenSession = { sessionId: string; entrypoint?: string }
 export type DesktopSession = { sessionId: string; cliSessionId?: string; title?: string }
 
 const TRANSCRIPT_NAME = /([^/]+)\.jsonl$/
-const WORDS = `def words: if type == "string" then . else ([.[]? | select(.type == "text") | .text] | join("\\n")) end;`
-const TYPED = `
+export const WORDS = `def words: if type == "string" then . else ([.[]? | select(.type == "text") | .text] | join("\\n")) end;`
+export const TYPED = `
 select((.isSidechain or .isCompactSummary or (.isMeta and .origin.kind != "peer")) | not)
 | if .origin.kind == "peer" then select(.origin.body // "" | startswith("${c.HANDED_OVER}")) | {role: "user", at: .timestamp, text: .origin.body}
   elif .type == "attachment" then select(.attachment.type == "queued_command" and .attachment.origin.kind == "human") | {role: "user", at: .timestamp, text: (.attachment.prompt | words)}
@@ -22,15 +22,7 @@ select((.isSidechain or .isCompactSummary or (.isMeta and .origin.kind != "peer"
   else empty end
 | select(.text != "")`
 const DIALOG_LINES = '"type":"(user|assistant|queued_command)"'
-const PATTERN_SIGNS = /[.*+?^${}()|[\]\\]/g
-const asPattern = (word: string): string => word.replace(PATTERN_SIGNS, '\\$&')
-const TYPED_LINES = `"kind":"human"|"asUser":true|"promptSource":"sdk"|${asPattern(c.HANDED_OVER)}`
 const DIALOG_SCRIPT = `${c.RIPGREP} -N '${DIALOG_LINES}' "$1" | ${c.RIPGREP} -v '"type":"tool_result"' | ${c.JQ} -c "$2"`
-const MENTIONS_FILTER = `${WORDS} select(.type == "match") | .data.path.text as $path | .data.lines.text | fromjson | ${TYPED} | select(.role == "user" and (.text | test($pattern; "i"))) | . + {path: $path}`
-const MENTIONS_SCRIPT = `${c.RIPGREP} --json --max-depth 2 -g '*.jsonl' '${TYPED_LINES}' "$1" | ${c.JQ} -c --arg pattern "$2" "$3"`
-
-export type Mention = Said & { path: string }
-
 export async function run($: EngineInterface, argv: readonly string[]): Promise<string> {
   const result = await $.process.run(argv)
   if (result.exitCode !== 0) throw new Error(`${argv[0]} failed: ${result.stderr}`)
@@ -44,7 +36,7 @@ export async function homeFolder($: EngineInterface, folder: string): Promise<st
   return `${home}/${folder}`
 }
 
-const lines = (text: string): readonly string[] => text.split('\n').filter(Boolean)
+export const lines = (text: string): readonly string[] => text.split('\n').filter(Boolean)
 
 export async function listTranscripts($: EngineInterface): Promise<readonly Transcript[]> {
   const folder = await homeFolder($, c.TRANSCRIPTS_FOLDER)
@@ -77,18 +69,6 @@ export async function readDialog($: EngineInterface, path: string): Promise<read
     const said = JSON.parse(line) as Said
     const text = said.role === 'user' ? typedText(said.text) : said.text.trim()
     return text ? [{ ...said, text }] : []
-  })
-}
-
-export async function findMentions($: EngineInterface, words: readonly string[]): Promise<readonly Mention[]> {
-  const pattern = words.map(asPattern).join('|')
-  const isMention = new RegExp(pattern, 'i')
-  const folder = await homeFolder($, c.TRANSCRIPTS_FOLDER)
-  const output = await run($, ['sh', '-c', MENTIONS_SCRIPT, 'sh', folder, pattern, MENTIONS_FILTER])
-  return lines(output).flatMap(line => {
-    const mention = JSON.parse(line) as Mention
-    const text = typedText(mention.text)
-    return isMention.test(text) ? [{ ...mention, text }] : []
   })
 }
 

@@ -25,7 +25,11 @@ const label = ({ title, changedAt }: PastSession): string => `${title} (${dayOf(
 
 export const isWorthAsking = (offered: Offer): boolean => !offered.isEmpty || openable(offered).length > 0
 
-const reminder = (session: PastSession): string => (session.quote ? `${label(session)}: «${session.quote}»` : label(session))
+function reminder(session: PastSession): string {
+  if (!session.quote) return label(session)
+  const speaker = session.quote.role === 'assistant' ? c.CLAUDE_SAID : ''
+  return `${label(session)}: ${speaker}«${session.quote.text}»`
+}
 
 function questionText(offered: Offer): string {
   const targets = openable(offered)
@@ -54,11 +58,11 @@ async function portableText($: EngineInterface, { text, attached }: Asked): Prom
 async function openNew($: EngineInterface, { name, from, found }: Offer, text: string): Promise<string> {
   const sessionId = await startSession($, { title: name, text, from, related: relatedNote(found) })
   await detachSession($, sessionId).catch(error => $.ui.toast(`Нова сесія лишилася вкладеною: ${String(error)}`))
+  await takeOutOfSection($, sessionId).catch(error => $.ui.toast(`Нова сесія лишилася в розділі попередньої: ${String(error)}`))
   return sessionId
 }
 
 async function sendTo($: EngineInterface, sessionId: string, text: string): Promise<string> {
-  await takeOutOfSection($, sessionId).catch(error => $.ui.toast(`Нова сесія лишилася в розділі попередньої: ${String(error)}`))
   await sendToSession($, sessionId, text)
   return sessionId
 }

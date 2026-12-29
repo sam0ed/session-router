@@ -8,7 +8,7 @@ const OLD_SESSION = 'local_old'
 const NEW_SESSION = 'local_new'
 const QUESTION = 'які лінзи для окулярів мені краще взяти?'
 
-type World = { place: string; answer: string; entrypoint?: string; hasPast?: boolean; isEmpty?: boolean; isBroken?: boolean; quote?: string }
+type World = { place: string; answer: string; entrypoint?: string; hasPast?: boolean; isEmpty?: boolean; isBroken?: boolean; quote?: string; isClaudes?: boolean }
 type Seen = { asked: string[]; checks: string[]; calls: string[]; entered: { text: string; context?: readonly string[] }[] }
 
 const reply = (value: unknown) => ({ value: { isAnswered: true as const, text: JSON.stringify(value), usage: {} } })
@@ -16,7 +16,7 @@ const reply = (value: unknown) => ({ value: { isAnswered: true as const, text: J
 const said = (role: string, text: string): string => JSON.stringify({ role, at: '2026-11-24T10:00:00Z', text })
 
 function processOutput(argv: readonly string[], world: World): string {
-  if (argv.some(part => part.includes('--json'))) return world.hasPast === false ? '' : JSON.stringify({ path: `/home/.claude/projects/p/${OLD_ID}.jsonl`, role: 'user', at: '2026-11-24T10:00:00Z', text: 'скільки коштують лінзи?' })
+  if (argv.some(part => part.includes('--json'))) return world.hasPast === false ? '' : JSON.stringify({ path: `/home/.claude/projects/p/${OLD_ID}.jsonl`, role: world.isClaudes ? 'assistant' : 'user', at: '2026-11-24T10:00:00Z', text: 'скільки коштують лінзи?' })
   if (argv.includes('*.jsonl')) return `1798000000 /home/.claude/projects/p/${OLD_ID}.jsonl\n1798000001 /home/.claude/projects/p/own.jsonl\n`
   if (argv.includes('local_*.json')) return `${JSON.stringify({ sessionId: OLD_SESSION, cliSessionId: OLD_ID, title: 'Лінзи' })}\n`
   if (argv.includes('/home/.claude/projects/p/own.jsonl')) return world.isEmpty ? '' : said('user', 'яку кавоварку взяти?')
@@ -157,6 +157,12 @@ test('a new matter without a past session offers a new one', async ($, on) => {
   await $.prompt.submit({ text: QUESTION, wait: false, origin: { kind: 'composer' } } as never)
   expect(seen.calls[0]?.includes('start_session')).toBe(true)
   expect(seen.calls[0]?.includes(OLD_SESSION)).toBe(false)
+})
+
+test('a matter only Claude named is found, and the words are marked as Claude\'s', async ($, on) => {
+  const seen = setWorld(on, { place: 'matter', isClaudes: true, answer: 'Залишитися тут' })
+  await $.prompt.submit({ text: QUESTION, wait: false, origin: { kind: 'composer' } } as never)
+  expect(seen.asked[0]?.includes('Claude писав: «коштують лінзи»')).toBe(true)
 })
 
 test('the question shows the words the person used in the old session', async ($, on) => {

@@ -10,6 +10,11 @@ const DATE_END = 'T'
 
 export const flat = (text: string): string => text.replace(/\s+/g, ' ').trim()
 
+export function linesWith(text: string, expression: string): string {
+  const wanted = new RegExp(expression, 'iu')
+  return text.split('\n').filter(line => wanted.test(line)).join('\n')
+}
+
 function afterFirst(text: string, separator: string): string {
   const at = text.indexOf(separator)
   return at < 0 ? text : text.slice(at + separator.length)

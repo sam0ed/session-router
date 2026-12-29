@@ -28,6 +28,8 @@ export const RECALL_NAME = 'past_discussions'
 export const RECALL_TOOL = 'mcp__session-router__past_discussions'
 export const TITLE_NAME = 'set_session_title'
 
+export const SPEAKERS = { user: 'PERSON', assistant: 'CLAUDE' } as const
+
 export const MARKER = '[session-router]'
 export const HANDED_OVER = `${MARKER} The user`
 export const USER_ORIGINS: ReadonlySet<string> = new Set(['composer', 'sdk', 'bridge'])
@@ -37,6 +39,7 @@ export const ORCHESTRATOR_TITLE = 'Оркестратор'
 export const LABEL_HERE = 'Залишитися тут'
 export const LABEL_START = 'Нова сесія'
 export const DIALOG_OPTIONS = 4
+export const CLAUDE_SAID = 'Claude писав: '
 export const ASK_HEADER = 'Інша тема'
 export const LABEL_CREATE_SECTION = 'Створити розділ'
 export const LABEL_MOVE = 'Перенести'
