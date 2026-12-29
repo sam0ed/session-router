@@ -55,7 +55,7 @@ export const register: Register = on => {
     const text = typedText(e.text)
     if (!isPersonsMessage(e, text) || !(await hostOf($))) return next(e)
     const outcome = await routeMessage($, { text, attached: await readAttachments($, e) })
-    if (outcome && 'move' in outcome) return { drop: outcome.move }
+    if (outcome && 'drop' in outcome) return outcome
     return outcome ? next({ ...e, context: [...(e.context ?? []), outcome.context] }) : next(e)
   }).catch(($, e, next) => {
     sayFailed($, 'Перевірка теми не вдалася', next.error)

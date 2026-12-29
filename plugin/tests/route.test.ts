@@ -8,8 +8,8 @@ const OLD_SESSION = 'local_old'
 const NEW_SESSION = 'local_new'
 const QUESTION = 'які лінзи для окулярів мені краще взяти?'
 
-type World = { place: string; answer: string; entrypoint?: string; hasPast?: boolean; isEmpty?: boolean; isBroken?: boolean; quote?: string; isClaudes?: boolean; canStart?: boolean; drafted?: object; hasSections?: boolean }
-type Seen = { asked: string[]; checks: string[]; calls: string[]; ran: string[]; toasts: string[]; entered: { text: string; context?: readonly string[] }[] }
+type World = { place: string; answer: string; entrypoint?: string; hasPast?: boolean; isEmpty?: boolean; isBroken?: boolean; quote?: string; isClaudes?: boolean; canStart?: boolean; drafted?: object; hasSections?: boolean; isInterrupted?: boolean; draft?: string; hasNoBox?: boolean }
+type Seen = { filled: string[]; asked: string[]; checks: string[]; calls: string[]; ran: string[]; toasts: string[]; entered: { text: string; context?: readonly string[] }[] }
 
 const reply = (value: unknown) => ({ value: { isAnswered: true as const, text: JSON.stringify(value), usage: {} } })
 
@@ -26,7 +26,7 @@ function processOutput(argv: readonly string[], world: World): string {
 const desktopReply = (value: unknown) => ({ value: { isError: false, content: [{ type: 'text', text: JSON.stringify(value) }] } }) as never
 
 function setWorld(on: On, world: World): Seen {
-  const seen: Seen = { asked: [], checks: [], calls: [], ran: [], toasts: [], entered: [] }
+  const seen: Seen = { filled: [], asked: [], checks: [], calls: [], ran: [], toasts: [], entered: [] }
   mock.clock(on)
   mock.store(on, world.drafted ? { drafted: world.drafted } : {})
   on('fs.exists', () => ({ value: false }))
@@ -50,6 +50,7 @@ function setWorld(on: On, world: World): Seen {
   on('tool.call', { tool: 'AskUserQuestion' }, (_, e) => {
     const [asked] = (e as unknown as { questions: { question: string }[] }).questions
     seen.asked.push(JSON.stringify(e))
+    if (world.isInterrupted) return { deny: 'closed' } as never
     return { result: { questions: [], answers: { [asked?.question ?? '']: world.answer } } } as never
   })
   on('mcp.call', (_, e) => {
@@ -58,6 +59,12 @@ function setWorld(on: On, world: World): Seen {
     if (tool === 'get_session') return desktopReply({ title: null, group: { id: 'cg-1' } })
     if (tool === 'list_sections') return desktopReply(world.hasSections ? [{ id: 'cg-life', kind: 'manual', name: 'Життя', session_count: 0 }] : [])
     return { value: { isError: false, content: [{ type: 'text', text: `Started ${NEW_SESSION}` }] } } as never
+  })
+  on('prompt.read', () => ({ value: { text: world.draft ?? '', cursor: 0 } }) as never)
+  on('prompt.fill', (_, e) => {
+    if (world.hasNoBox) return { isFilled: false } as never
+    seen.filled.push(e.text)
+    return { isFilled: true } as never
   })
   on('ui.toast', (_, e) => {
     seen.toasts.push(JSON.stringify(e))
@@ -213,6 +220,28 @@ test('another first message leaves the draft alone', async ($, on) => {
   await $.prompt.submit({ text: QUESTION, wait: false, origin: { kind: 'composer' } } as never)
   expect(seen.checks.length).toBe(1)
   expect(seen.calls.length).toBe(0)
+})
+
+test('a question closed without a choice returns the message to the box and keeps nothing', async ($, on) => {
+  const seen = setWorld(on, { place: 'matter', answer: '', isInterrupted: true })
+  await $.prompt.submit({ text: QUESTION, wait: false, origin: { kind: 'composer' } } as never)
+  await $.prompt.submit({ text: QUESTION, wait: false, origin: { kind: 'composer' } } as never)
+  expect(seen.entered.length).toBe(0)
+  expect(seen.filled).toEqual([QUESTION, QUESTION])
+  expect(seen.asked.length).toBe(2)
+  expect(seen.checks[1]).toBe(seen.checks[0])
+})
+
+test('a returned message goes after what the person has typed since', async ($, on) => {
+  const seen = setWorld(on, { place: 'matter', answer: '', isInterrupted: true, draft: 'ще одне' })
+  await $.prompt.submit({ text: QUESTION, wait: false, origin: { kind: 'composer' } } as never)
+  expect(seen.filled).toEqual([`\n\n${QUESTION}`])
+})
+
+test('a message that cannot be put back is shown in full', async ($, on) => {
+  setWorld(on, { place: 'matter', answer: '', isInterrupted: true, hasNoBox: true })
+  const result = await $.prompt.submit({ text: QUESTION, wait: false, origin: { kind: 'composer' } } as never)
+  expect(result.drop?.includes(QUESTION)).toBe(true)
 })
 
 test('a failed move says why and the message is answered here', async ($, on) => {

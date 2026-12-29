@@ -25,6 +25,8 @@ const openable = (offered: Offer): readonly PastSession[] =>
 
 const label = ({ title, changedAt }: PastSession): string => `${title} (${dayOf(changedAt)})`
 
+const PARAGRAPH = '\n\n'
+
 export const isWorthAsking = (offered: Offer): boolean => !offered.isEmpty || openable(offered).length > 0
 
 function reminder(session: PastSession): string {
@@ -54,7 +56,7 @@ export async function ask($: EngineInterface, offered: Offer): Promise<Answer> {
 async function portableText($: EngineInterface, { text, attached }: Asked): Promise<string> {
   if (attached.length === 0) return text
   const paths = await saveAttachments($, attached)
-  return `${text}\n\nВкладення, прочитай їх:\n${paths.join('\n')}`
+  return `${text}${PARAGRAPH}Вкладення, прочитай їх:\n${paths.join('\n')}`
 }
 
 async function openNew($: EngineInterface, { name, from, found }: Offer, text: string): Promise<string> {
@@ -100,4 +102,11 @@ export async function moveOut($: EngineInterface, offered: Offer, target: PastSe
   if (host === 'vscode') return moveInVscode($, offered, listed(target), text)
   if (host === 'terminal') return moveInTerminal($, offered, listed(target), text)
   return moveInDesktop($, offered, target, text)
+}
+
+export async function giveBack($: EngineInterface, asked: Asked): Promise<string> {
+  const text = await portableText($, asked)
+  const { text: draft } = await $.prompt.read()
+  const { isFilled } = await $.prompt.fill({ text: draft ? `${PARAGRAPH}${text}` : text, mode: 'append' })
+  return isFilled ? 'Повідомлення не надіслано, воно знову в полі вводу' : `Повідомлення не надіслано. Ось його текст:${PARAGRAPH}${text}`
 }

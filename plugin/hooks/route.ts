@@ -8,12 +8,12 @@ import { startReviewing } from './filed'
 import { dialogOf, titleOf } from './files'
 import { record } from './journal'
 import { keepIn, keptIn } from './kept'
-import { ask, isWorthAsking, moveOut } from './offer'
+import { ask, giveBack, isWorthAsking, moveOut } from './offer'
 import type { Offer } from './offer'
 import { relatedNote } from './recall'
 import { findSessions } from './search'
 
-export type Outcome = { move: string } | { context: string } | null
+export type Outcome = { drop: string } | { context: string } | null
 
 type Timed<T> = { value: T; ms: number }
 type Decided = { choice: Choice | null; outcome: Outcome; moveMs: number }
@@ -36,8 +36,9 @@ async function settle($: EngineInterface, offered: Offer, asked: Asked): Promise
   const { choice, target } = await ask($, offered)
   if (choice === 'go' || choice === 'start') {
     const moved = await timed($, () => moveOut($, offered, target, asked))
-    return { choice, outcome: { move: moved.value }, moveMs: moved.ms }
+    return { choice, outcome: { drop: moved.value }, moveMs: moved.ms }
   }
+  if (choice === 'dismissed') return { choice, outcome: { drop: await giveBack($, asked) }, moveMs: 0 }
   await keepIn($, await $.session.id(), offered.name)
   return { choice, outcome: withRelated(offered), moveMs: 0 }
 }
