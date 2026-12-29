@@ -6,7 +6,6 @@ import * as c from './constants'
 import { isSameTopic, lastReviewed, setReviewed } from './filed'
 import { dialogOf, homeFolder } from './files'
 import { recordSection } from './journal'
-import { keptIn } from './kept'
 import { createSection, fileUnder, listSections, placeOf } from './sidebar'
 
 export type Subject = { id: string; sessionId: string }
@@ -57,7 +56,7 @@ export async function fileAtOnce($: EngineInterface, { sessionId, title, text }:
   if (await isFilingOff($)) return
   const sections = await listSections($)
   if (sections.length === 0) return
-  const { section, proposal } = await chooseSection($, [{ role: 'user', at: '', text }], { title, kept: [] }, null, sections)
+  const { section, proposal } = await chooseSection($, [{ role: 'user', at: '', text }], { title }, null, sections)
   if (!proposal) await fileUnder($, section.id, [sessionId])
 }
 
@@ -66,7 +65,7 @@ export async function reviewSection($: EngineInterface, subject: Subject): Promi
   const { id } = subject
   const place = await placeOf($, subject.sessionId)
   if (!place) return
-  const topic = { title: place.title, kept: await keptIn($, id) }
+  const topic = { title: place.title }
   if (place.sectionId && isSameTopic(await lastReviewed($, id), topic)) return
   const sections = await listSections($)
   if (sections.length === 0) return

@@ -9,6 +9,7 @@ import { waitingFor } from './waiting'
 
 export type Transcript = { id: string; path: string; changedAt: number }
 type OpenSession = { sessionId: string; entrypoint?: string }
+type Line = Said | { role: typeof NOTE_ROLE; text: string }
 export type DesktopSession = { sessionId: string; cliSessionId?: string; title?: string }
 
 const TRANSCRIPT_NAME = /([^/]+)\.jsonl$/
@@ -21,7 +22,13 @@ select((.isSidechain or .isCompactSummary or (.isMeta and .origin.kind != "peer"
   elif .type == "user" then select(.origin.kind == "human" or (.origin.kind == "plugin" and .origin.asUser) or (.origin == null and .promptSource == "sdk")) | {role: "user", at: .timestamp, text: (.message.content | words)}
   else empty end
 | select(.text != "")`
-const DIALOG_LINES = '"type":"(user|assistant|queued_command)"'
+const NOTE_ROLE = 'note'
+const STAYS = `
+select(.type == "attachment" and .attachment.type == "hook_additional_context" and (.isSidechain | not))
+| .attachment.content | if type == "array" then .[] else . end
+| strings | select(startswith("${c.STAYS_HERE}"))
+| {role: "${NOTE_ROLE}", text: (ltrimstr("${c.STAYS_HERE}") | split("\\n")[0])}`
+const DIALOG_LINES = '"type":"(user|assistant|queued_command|hook_additional_context)"'
 const DIALOG_SCRIPT = `${c.RIPGREP} -N '${DIALOG_LINES}' "$1" | ${c.RIPGREP} -v '"type":"tool_result"' | ${c.JQ} -c "$2"`
 export async function run($: EngineInterface, argv: readonly string[]): Promise<string> {
   const result = await $.process.run(argv)
@@ -63,13 +70,18 @@ export async function isOpenIn($: EngineInterface, sessionId: string, host: Host
   return open.some(session => session.sessionId === sessionId && hostNamed(session.entrypoint ?? '') === host)
 }
 
+function addLine(dialog: readonly Said[], line: Line): readonly Said[] {
+  if (line.role === NOTE_ROLE) {
+    const last = dialog.findLastIndex(({ role }) => role === 'user')
+    return dialog.map((said, index) => (index === last ? { ...said, stays: line.text } : said))
+  }
+  const text = line.role === 'user' ? typedText(line.text) : line.text.trim()
+  return text ? [...dialog, { ...line, text }] : dialog
+}
+
 export async function readDialog($: EngineInterface, path: string): Promise<readonly Said[]> {
-  const output = await run($, ['sh', '-c', DIALOG_SCRIPT, 'sh', path, `${WORDS} ${TYPED}`])
-  return lines(output).flatMap(line => {
-    const said = JSON.parse(line) as Said
-    const text = said.role === 'user' ? typedText(said.text) : said.text.trim()
-    return text ? [{ ...said, text }] : []
-  })
+  const output = await run($, ['sh', '-c', DIALOG_SCRIPT, 'sh', path, `${WORDS} (${STAYS}), (${TYPED})`])
+  return lines(output).map(line => JSON.parse(line) as Line).reduce(addLine, [])
 }
 
 export async function dialogOf($: EngineInterface, sessionId: string): Promise<readonly Said[]> {

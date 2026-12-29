@@ -1,13 +1,11 @@
 export type Place = 'topic' | 'small' | 'matter'
 export type Choice = 'go' | 'start' | 'here' | 'dismissed'
 
-export type Said = { role: 'user' | 'assistant'; at: string; text: string }
+export type Said = { role: 'user' | 'assistant'; at: string; text: string; stays?: string }
 
 export type Quote = Pick<Said, 'role' | 'text'>
 
-export type Topic = { title: string | null; kept: readonly string[] }
-
-export type Reviewed = Topic
+export type Topic = { title: string | null }
 
 export type Checked = { place: Place; name: string; words: readonly string[] }
 

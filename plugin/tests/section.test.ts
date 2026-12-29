@@ -76,7 +76,7 @@ test('without a yes the session stays in the nearest section', async ($, on) => 
 })
 
 test('a changed topic moves the session to another section after a yes', async ($, on) => {
-  const world = { own: { group: { id: PROJECTS.id } }, before: { title: 'Кавоварка', kept: [] }, answer: 'Перенести' }
+  const world = { own: { group: { id: PROJECTS.id } }, before: { title: 'Кавоварка' }, answer: 'Перенести' }
   const seen = setWorld(on, world)
   await finish($ as never)
   expect(seen.questions).toBe(1)
@@ -84,7 +84,7 @@ test('a changed topic moves the session to another section after a yes', async (
 })
 
 test('a refused move is not offered again for the same topic', async ($, on) => {
-  const world = { own: { group: { id: PROJECTS.id } }, before: { title: 'Кавоварка', kept: [] }, answer: 'Лишити як є' }
+  const world = { own: { group: { id: PROJECTS.id } }, before: { title: 'Кавоварка' }, answer: 'Лишити як є' }
   const seen = setWorld(on, world)
   await finish($ as never)
   await finish($ as never)
@@ -93,7 +93,7 @@ test('a refused move is not offered again for the same topic', async ($, on) => 
 })
 
 test('a changed topic that still fits its section asks nothing', async ($, on) => {
-  const world = { own: { group: { id: LIFE.id } }, before: { title: 'Кавоварка', kept: [] } }
+  const world = { own: { group: { id: LIFE.id } }, before: { title: 'Кавоварка' } }
   const seen = setWorld(on, world)
   await finish($ as never)
   expect(seen.questions).toBe(0)
@@ -107,7 +107,7 @@ test('a pinned session is never moved', async ($, on) => {
 })
 
 test('no session is filed or asked about while filing is off', async ($, on) => {
-  const seen = setWorld(on, { isFilingOff: true, before: { title: 'Кавоварка', kept: [] } })
+  const seen = setWorld(on, { isFilingOff: true, before: { title: 'Кавоварка' } })
   await finish($ as never)
   expect(seen.moves.length).toBe(0)
   expect(seen.questions).toBe(0)

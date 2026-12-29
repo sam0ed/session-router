@@ -35,6 +35,7 @@ export const SPEAKERS = { user: 'PERSON', assistant: 'CLAUDE' } as const
 
 export const MARKER = '[session-router]'
 export const HANDED_OVER = `${MARKER} The user`
+export const STAYS_HERE = `${MARKER} The person chose to go on with this matter in this session: `
 export const USER_ORIGINS: ReadonlySet<string> = new Set(['composer', 'sdk', 'bridge'])
 
 export const ORCHESTRATOR_TITLE = 'Оркестратор'

@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
+import { STAYS_HERE } from '../hooks/constants'
 import { typedText } from '../hooks/text'
 
 const OLD_ID = 'aaaaaaaa-0000-0000-0000-000000000001'
@@ -8,7 +9,7 @@ const OLD_SESSION = 'local_old'
 const NEW_SESSION = 'local_new'
 const QUESTION = 'які лінзи для окулярів мені краще взяти?'
 
-type World = { place: string; answer: string; entrypoint?: string; hasPast?: boolean; isEmpty?: boolean; isBroken?: boolean; quote?: string; isClaudes?: boolean; canStart?: boolean; drafted?: object; hasSections?: boolean; isInterrupted?: boolean; draft?: string; hasNoBox?: boolean }
+type World = { place: string; answer: string; entrypoint?: string; hasPast?: boolean; isEmpty?: boolean; isBroken?: boolean; quote?: string; isClaudes?: boolean; canStart?: boolean; drafted?: object; hasSections?: boolean; isInterrupted?: boolean; draft?: string; hasNoBox?: boolean; stays?: string }
 type Seen = { filled: string[]; asked: string[]; checks: string[]; calls: string[]; ran: string[]; toasts: string[]; entered: { text: string; context?: readonly string[] }[] }
 
 const reply = (value: unknown) => ({ value: { isAnswered: true as const, text: JSON.stringify(value), usage: {} } })
@@ -19,7 +20,7 @@ function processOutput(argv: readonly string[], world: World): string {
   if (argv.some(part => part.includes('--json'))) return world.hasPast === false ? '' : JSON.stringify({ path: `/home/.claude/projects/p/${OLD_ID}.jsonl`, role: world.isClaudes ? 'assistant' : 'user', at: '2026-11-24T10:00:00Z', text: 'скільки коштують лінзи?' })
   if (argv.includes('*.jsonl')) return `1798000000 /home/.claude/projects/p/${OLD_ID}.jsonl\n1798000001 /home/.claude/projects/p/own.jsonl\n`
   if (argv.includes('local_*.json')) return `${JSON.stringify({ sessionId: OLD_SESSION, cliSessionId: OLD_ID, title: 'Лінзи' })}\n`
-  if (argv.includes('/home/.claude/projects/p/own.jsonl')) return world.isEmpty ? '' : said('user', 'яку кавоварку взяти?')
+  if (argv.includes('/home/.claude/projects/p/own.jsonl')) return world.isEmpty ? '' : [said('user', 'яку кавоварку взяти?'), ...(world.stays ? [JSON.stringify({ role: 'note', text: world.stays })] : [])].join('\n')
   return [said('user', 'скільки коштують лінзи?'), said('assistant', 'FOKUS, від 38 євро'), said('user', 'а парфуми?'), said('assistant', 'Lanvin')].join('\n')
 }
 
@@ -269,18 +270,13 @@ test('words the person never wrote are not shown as theirs', async ($, on) => {
   expect(seen.asked[0]?.includes('вигадані слова')).toBe(false)
 })
 
-test('a matter kept here is part of the topic for the next message', async ($, on) => {
-  const seen = setWorld(on, { place: 'matter', answer: 'Залишитися тут' })
+test('staying here is written into the conversation, and the next check sees it there', async ($, on) => {
+  const world: World = { place: 'matter', answer: 'Залишитися тут' }
+  const seen = setWorld(on, world)
   await $.prompt.submit({ text: QUESTION, wait: false, origin: { kind: 'composer' } } as never)
+  expect(seen.entered[0]?.context?.[0]?.startsWith(`${STAYS_HERE}Лінзи\n`)).toBe(true)
+  world.stays = 'Лінзи'
   await $.prompt.submit({ text: 'а доставка?', wait: false, origin: { kind: 'composer' } } as never)
-  expect(seen.checks[0]?.includes('kept here by the person: (none)')).toBe(true)
-  expect(seen.checks[1]?.includes('kept here by the person: Лінзи')).toBe(true)
-})
-
-test('staying with another matter makes the section be reviewed after the answer', async ($, on) => {
-  const seen = setWorld(on, { place: 'matter', answer: 'Залишитися тут' })
-  on('turn.complete', () => ({ text: '' }))
-  await $.prompt.submit({ text: QUESTION, wait: false, origin: { kind: 'composer' } } as never)
-  await $.turn.complete({ reason: 'answer', answer: '', turnId: 't' } as never)
-  expect(seen.calls.some(call => call.includes('list_sections'))).toBe(true)
+  expect(seen.checks[0]?.includes('STAYS HERE: Лінзи')).toBe(false)
+  expect(seen.checks[1]?.includes('яку кавоварку взяти?\\n  [STAYS HERE: Лінзи]')).toBe(true)
 })

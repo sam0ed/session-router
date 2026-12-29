@@ -27,9 +27,9 @@ type Reply = { section: string; proposal: { name: string; sessions: string[] } |
 const describe = ({ id, name, sessions }: Section): string =>
   [`## ${id} | ${name}`, ...sessions.map(({ sessionId, title }) => `- ${sessionId} | ${flat(title)}`)].join('\n')
 
-function sessionText({ title, kept }: Topic, current: Section | null, dialog: readonly Said[]): string {
+function sessionText({ title }: Topic, current: Section | null, dialog: readonly Said[]): string {
   const typed = dialog.filter(({ role }) => role === 'user').map(({ text }) => `- ${text}`)
-  return `THE SESSION:\ntitle: ${title ?? NONE}\nnow in section: ${current?.id ?? NONE}\nother matters the person chose to keep in it: ${kept.join('; ') || NONE}\nwhat the person wrote in it, in order:\n${typed.join('\n')}`
+  return `THE SESSION:\ntitle: ${title ?? NONE}\nnow in section: ${current?.id ?? NONE}\nwhat the person wrote in it, in order:\n${typed.join('\n')}`
 }
 
 function readProposal({ proposal }: Reply, sections: readonly Section[]): NewSection | null {
